@@ -1,0 +1,203 @@
+<Window x:Class="ComenDemo.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="科曼血液细胞分析仪 - LIS 接口"
+        Icon="pack://application:,,,/LIS.ico"
+        Height="780" Width="1180"
+        MinHeight="640" MinWidth="960"
+        Background="#F5F7FA"
+        Closing="Window_Closing"
+        StateChanged="Window_StateChanged">
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Background="White" CornerRadius="8" Padding="16" Margin="0,0,0,12"
+                BorderBrush="#DDE3EA" BorderThickness="1">
+            <StackPanel>
+                <TextBlock Text="科曼血液细胞分析仪 LIS 接口" FontSize="20" FontWeight="Bold" Foreground="#1E6FBA"/>
+                <TextBlock x:Name="HeaderContextText" Margin="0,6,0,0" TextWrapping="Wrap" Foreground="#555"
+                           Text="协议：HL7 v2.3.1 + MLLP（起始 0x0B/0x1B 兼容，结束 0x1C）。接收 ORU 结果并回写 LIS。关闭窗口将最小化到托盘。"/>
+            </StackPanel>
+        </Border>
+
+        <TabControl Grid.Row="1">
+            <!-- 接口设置 -->
+            <TabItem Header="接口设置">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Margin="8">
+                    <StackPanel>
+                        <GroupBox Header="检验小组 / 仪器（必填）">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="ZKLIS 连接串：" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                <PasswordBox x:Name="ConnectionStringBox" Grid.Row="0" Grid.Column="1" Margin="0,0,8,8"
+                                             PasswordChar="●" ToolTip="连接串已掩码显示，含密码不会明文露出；落盘时 DPAPI 加密"/>
+                                <Button Grid.Row="0" Grid.Column="2" Content="测试连接" Click="TestConnectionBtn_Click" Margin="0,0,0,8"/>
+
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="检验小组：" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                <ComboBox x:Name="SectionCombo" Grid.Row="1" Grid.Column="1" Margin="0,0,8,8"
+                                          DisplayMemberPath="Display" SelectionChanged="SectionCombo_SelectionChanged"/>
+                                <Button Grid.Row="1" Grid.Column="2" Content="刷新小组" Click="RefreshSectionsBtn_Click" Margin="0,0,0,8"/>
+
+                                <TextBlock Grid.Row="2" Grid.Column="0" Text="仪器：" VerticalAlignment="Center" Margin="0,0,8,8"/>
+                                <ComboBox x:Name="EquipCombo" Grid.Row="2" Grid.Column="1" Margin="0,0,8,8"
+                                          DisplayMemberPath="Display" SelectionChanged="EquipCombo_SelectionChanged"/>
+                                <Button Grid.Row="2" Grid.Column="2" Content="刷新仪器" Click="RefreshEquipBtn_Click" Margin="0,0,0,8"/>
+
+                                <TextBlock Grid.Row="3" Grid.Column="0" Text="样本查询键：" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                <ComboBox x:Name="SampleKeyCombo" Grid.Row="3" Grid.Column="1" Margin="0,0,8,0"
+                                          SelectedIndex="0">
+                                    <ComboBoxItem Content="样本号 (SampleNo)" Tag="SampleNo"/>
+                                    <ComboBoxItem Content="试管条码 (TubeBarCode)" Tag="TubeBarCode"/>
+                                    <ComboBoxItem Content="流水号 (SerialNo)" Tag="SerialNo"/>
+                                </ComboBox>
+                            </Grid>
+                        </GroupBox>
+
+                        <GroupBox Header="通讯 / 运行">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="监听端口：" VerticalAlignment="Center"/>
+                                <TextBox x:Name="SettingsPortBox" Width="80" Text="5000"/>
+                                <CheckBox x:Name="BidirectionalCheck" Content="双向（支持 ORM 工单查询）" IsChecked="True"
+                                          VerticalAlignment="Center" Margin="16,0,0,0"/>
+                                <CheckBox x:Name="EnableWriteCheck" Content="启用结果写库（回写 RequestItem）"
+                                          VerticalAlignment="Center" Margin="16,0,0,0"
+                                          ToolTip="勾选后收到 ORU 将按通道映射回写 ZKLIS.RequestItem；不勾选仅做映射预览"/>
+                                <CheckBox x:Name="AutoStartCheck" Content="启动后自动监听" IsChecked="True"
+                                          VerticalAlignment="Center" Margin="16,0,0,0"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+                            <Button Content="保存设置" Click="SaveSettingsBtn_Click"/>
+                            <Button Content="从 LIS 刷新通道绑定" Click="RefreshChannelsBtn_Click"/>
+                            <TextBlock x:Name="SettingsStatusText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="#1E6FBA"/>
+                        </StackPanel>
+
+                        <GroupBox Header="通道绑定（EquipItem，ORU 回写时通道码 → ItemNo）">
+                            <DataGrid x:Name="ChannelGrid" Height="260" AutoGenerateColumns="False" IsReadOnly="True"
+                                      CanUserAddRows="False" GridLinesVisibility="Horizontal"
+                                      AlternatingRowBackground="#F8FBFF">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="通道码 ItemCode" Binding="{Binding ItemCode}" Width="140"/>
+                                    <DataGridTextColumn Header="ItemNo" Binding="{Binding ItemNo}" Width="80"/>
+                                    <DataGridTextColumn Header="项目名称" Binding="{Binding ItemCName}" Width="180"/>
+                                    <DataGridTextColumn Header="英文名" Binding="{Binding EName}" Width="100"/>
+                                    <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="*"/>
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </GroupBox>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- LIS 服务端 -->
+            <TabItem Header="LIS 服务端">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="180"/>
+                    </Grid.RowDefinitions>
+
+                    <GroupBox Header="服务控制">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="监听端口：" VerticalAlignment="Center"/>
+                                <TextBox x:Name="ServerPortBox" Width="80" Text="5000"/>
+                                <Button x:Name="StartServerBtn" Content="启动服务" Click="StartServerBtn_Click"/>
+                                <Button x:Name="StopServerBtn" Content="停止服务" Click="StopServerBtn_Click" IsEnabled="False"/>
+                                <TextBlock x:Name="ServerStatusText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="#1E6FBA" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <TextBlock Margin="0,8,0,0" Foreground="#666" TextWrapping="Wrap"
+                                       Text="仪器推送 ORU^R01 结果；本服务按通道映射预览，开启「启用结果写库」后回写 ZKLIS.RequestItem。双向模式下响应 ORM^O01 工单查询。"/>
+                            <TextBlock x:Name="ServerContextText" Margin="0,4,0,0" Foreground="#666" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="LogPathText" Margin="0,4,0,0" Foreground="#888" FontSize="11" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <GroupBox Grid.Row="1" Header="接收到的检验结果">
+                        <DataGrid x:Name="ResultsGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" GridLinesVisibility="Horizontal"
+                                  HeadersVisibility="Column" AlternatingRowBackground="#F8FBFF">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="时间" Binding="{Binding Time, StringFormat=HH:mm:ss}" Width="80"/>
+                                <DataGridTextColumn Header="样本号" Binding="{Binding SampleId}" Width="120"/>
+                                <DataGridTextColumn Header="姓名" Binding="{Binding PatientName}" Width="80"/>
+                                <DataGridTextColumn Header="性别" Binding="{Binding Sex}" Width="60"/>
+                                <DataGridTextColumn Header="检测模式" Binding="{Binding TestMode}" Width="100"/>
+                                <DataGridTextColumn Header="项目数" Binding="{Binding ItemCount}" Width="70"/>
+                                <DataGridTextColumn Header="消息ID" Binding="{Binding MessageControlId}" Width="*"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </GroupBox>
+
+                    <GroupBox Grid.Row="2" Header="通道映射与回写结果（ORU → EquipItem）">
+                        <DataGrid x:Name="MappingGrid" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" GridLinesVisibility="Horizontal"
+                                  AlternatingRowBackground="#F8FBFF">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="通道码" Binding="{Binding ChannelCode}" Width="120"/>
+                                <DataGridTextColumn Header="ItemNo" Binding="{Binding ItemNo}" Width="80"/>
+                                <DataGridTextColumn Header="LIS项目" Binding="{Binding ItemName}" Width="160"/>
+                                <DataGridTextColumn Header="结果" Binding="{Binding Value}" Width="100"/>
+                                <DataGridTextColumn Header="单位" Binding="{Binding Unit}" Width="80"/>
+                                <DataGridTextColumn Header="参考范围" Binding="{Binding ReferenceRange}" Width="120"/>
+                                <DataGridTextColumn Header="异常标识" Binding="{Binding AbnormalFlag}" Width="80"/>
+                                <DataGridCheckBoxColumn Header="已映射" Binding="{Binding Mapped}" Width="70"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </GroupBox>
+                </Grid>
+            </TabItem>
+
+            <!-- 消息日志 -->
+            <TabItem Header="消息日志">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="200"/>
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                        <Button Content="清空日志" Click="ClearLogBtn_Click"/>
+                        <Button Content="打开日志目录" Click="OpenLogDirBtn_Click" Margin="8,0,0,0"/>
+                        <TextBlock x:Name="LogCountText" Margin="16,0,0,0" VerticalAlignment="Center" Foreground="#666"/>
+                    </StackPanel>
+
+                    <DataGrid x:Name="LogGrid" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
+                              SelectionChanged="LogGrid_SelectionChanged"
+                              CanUserAddRows="False" GridLinesVisibility="Horizontal"
+                              AlternatingRowBackground="#F8FBFF">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="时间" Binding="{Binding Time, StringFormat=HH:mm:ss.fff}" Width="100"/>
+                            <DataGridTextColumn Header="方向" Binding="{Binding DirectionText}" Width="70"/>
+                            <DataGridTextColumn Header="来源" Binding="{Binding Source}" Width="140"/>
+                            <DataGridTextColumn Header="摘要" Binding="{Binding Summary}" Width="*"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+
+                    <GroupBox Grid.Row="2" Header="HL7 原文">
+                        <TextBox x:Name="LogDetailBox" IsReadOnly="True" TextWrapping="Wrap"
+                                 VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="12"
+                                 Background="#FAFAFA" BorderThickness="0"/>
+                    </GroupBox>
+                </Grid>
+            </TabItem>
+        </TabControl>
+    </Grid>
+</Window>

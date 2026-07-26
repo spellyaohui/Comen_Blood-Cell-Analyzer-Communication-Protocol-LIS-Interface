@@ -1,0 +1,43 @@
+# .NET 构建产物
+**/bin/
+**/obj/
+**/publish/
+**/*.user
+**/*.suo
+**/.vs/
+
+# 本地运行数据（含 DPAPI 加密的连接串）
+**/settings.json
+**/appsettings.*.json
+!**/appsettings.Development.json.example
+
+# 日志与调试残留
+**/logs/
+**/*.log
+
+# 环境与密钥
+.env
+.env.*
+*.pfx
+*.pem
+*.key
+id_rsa*
+*.snk
+
+# 厂商协议 PDF（版权归科曼/供应商，公开仓库不入库；请向厂商索取后本地查阅）
+Comen_血液细胞分析仪通信协议*.pdf
+**/*通信协议*.pdf
+
+# 操作系统与编辑器
+Thumbs.db
+Desktop.ini
+.DS_Store
+*.swp
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# 发布单文件/安装包（按需本地构建，不入库）
+**/*.zip
+**/*.7z
+**/PublishOutputs*.txt

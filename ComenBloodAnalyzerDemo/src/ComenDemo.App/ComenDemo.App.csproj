@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <RootNamespace>ComenDemo.App</RootNamespace>
+    <AssemblyName>ComenBloodAnalyzerDemo</AssemblyName>
+    <ApplicationIcon>LIS.ico</ApplicationIcon>
+    <Product>科曼血液细胞分析仪 LIS 接口</Product>
+    <AssemblyTitle>科曼血液细胞分析仪 LIS 接口</AssemblyTitle>
+    <Description>科曼血液细胞分析仪 HL7/TCP 双向接口（含结果回写）</Description>
+  </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="LIS.ico" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="5.2.2" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ComenDemo.Protocol\ComenDemo.Protocol.csproj" />
+  </ItemGroup>
+</Project>

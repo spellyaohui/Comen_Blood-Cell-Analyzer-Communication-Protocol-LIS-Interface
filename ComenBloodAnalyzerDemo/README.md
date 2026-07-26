@@ -185,4 +185,4 @@ dotnet run --project src\ComenDemo.App\ComenDemo.App.csproj
 
 ## 参考文档
 
-- 科曼血液细胞分析仪通信协议 PDF（**不入 Git 仓库**，请向厂商索取后本地查阅；父目录 README 有说明）
+- 科曼血液细胞分析仪通信协议 PDF：在 GitHub [Releases](https://github.com/spellyaohui/Comen_Blood-Cell-Analyzer-Communication-Protocol-LIS-Interface/releases) 的 **Assets** 中下载（不进 Git；详见仓库根目录 README）

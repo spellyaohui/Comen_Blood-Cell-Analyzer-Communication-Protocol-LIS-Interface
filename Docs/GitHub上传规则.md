@@ -11,6 +11,7 @@
 | 可见性 | **公开仓库**（任何人可克隆） |
 | 版本说明路径 | `Docs/版本更新说明_YYYY-MM-DD.md` |
 | Release 脚本 | `pwsh .\scripts\create-github-release.ps1` |
+| 协议 PDF（仅 Release） | `pwsh .\scripts\upload-protocol-pdf-to-release.ps1 -Tag <标签>` |
 | 主文档 | 根目录 `README.md`、`ComenBloodAnalyzerDemo/README.md` |
 | 构建验证 | `dotnet build ComenBloodAnalyzerDemo/ComenBloodAnalyzerDemo.sln -c Release` |
 
@@ -31,7 +32,7 @@
 | 本地配置 | `%LocalAppData%\ComenBloodAnalyzerDemo\settings.json` 及仓库内任何 `settings.json` 副本 |
 | 日志 | `%LocalAppData%\ComenBloodAnalyzerDemo\logs\` 或项目内 `logs/`、`*.log` |
 | 真实连接串 | 含真实服务器 IP、账号、密码、医院内网地址的截图或配置文件 |
-| 厂商协议 PDF | `Comen_血液细胞分析仪通信协议-*.pdf`（版权归属厂商，公开仓仅文档中说明获取方式） |
+| 厂商协议 PDF | `Comen_血液细胞分析仪通信协议-*.pdf` **禁止 `git add`**；可经 Release 附件分发（见下文「八」） |
 | 密钥与证书 | `.env`、`*.pfx`、`*.pem`、SSH 私钥等 |
 
 代码中的连接串仅为**占位模板**（如 `Password=你的密码`、`127.0.0.1`），可保留；勿提交真实密码或生产库地址。
@@ -71,6 +72,12 @@ dotnet build ComenBloodAnalyzerDemo\ComenBloodAnalyzerDemo.sln -c Release
 pwsh .\scripts\create-github-release.ps1
 ```
 
+9. **可选**：将厂商协议 PDF 挂到同一 Release（不进 Git）：
+
+```powershell
+pwsh .\scripts\upload-protocol-pdf-to-release.ps1 -Tag v2026.07.26-update
+```
+
 ## 五、推荐 git add 示例（首次/增量）
 
 ```powershell
@@ -95,4 +102,26 @@ git add ComenBloodAnalyzerDemo/src ComenBloodAnalyzerDemo/tools
 
 - Commit hash
 - `https://github.com/spellyaohui/Comen_Blood-Cell-Analyzer-Communication-Protocol-LIS-Interface/releases` 链接（若执行了 Release）
-- 再次 `git status` 确认工作区干净
+- 若上传了协议 PDF，记录 Release 资产文件名（默认 `Comen_Blood-Cell-Analyzer_Communication-Protocol_20240816.pdf`）
+- 再次 `git status` 确认工作区干净，且 `git ls-files` 中无 `*.pdf`
+
+## 八、厂商协议 PDF（仅 Release 附件）
+
+**原则：** PDF **永不进入 Git 树与提交历史**；仅作为 GitHub Release 的下载资产，便于与接口源码对照。
+
+**版权：** 文档版权归科曼（Comen）及/或其授权方所有。附件为方便开发者联调而随 Release 提供；商业使用或再分发请以厂商正式授权与渠道为准。
+
+**维护者操作：**
+
+1. 将 PDF 放在仓库**根目录**（已被 `.gitignore` 忽略），或使用 `-PdfPath` 指向任意本地路径。
+2. 先创建/更新 Release（`create-github-release.ps1`），再执行：
+
+```powershell
+pwsh .\scripts\upload-protocol-pdf-to-release.ps1 -Tag vYYYY.MM.DD-update
+# 或指定文件：
+pwsh .\scripts\upload-protocol-pdf-to-release.ps1 -Tag v2026.07.26-update -PdfPath "D:\path\to\protocol.pdf"
+```
+
+3. 上传后打开 Release 页，确认资产可下载且仓库 `main` 分支文件列表中仍无 PDF。
+
+**使用者：** 在 [Releases](https://github.com/spellyaohui/Comen_Blood-Cell-Analyzer-Communication-Protocol-LIS-Interface/releases) 页面下载 `Comen_Blood-Cell-Analyzer_Communication-Protocol_20240816.pdf`（若该版本已附带）。

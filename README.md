@@ -23,9 +23,13 @@ dotnet run --project src\ComenDemo.App\ComenDemo.App.csproj
 └── scripts/                  # GitHub Release 脚本
 ```
 
-## 协议文档（不入库）
+## 协议文档（不进 Git，见 Release 附件）
 
-厂商通信协议 PDF（如 `Comen_血液细胞分析仪通信协议-20240816.pdf`）**因版权与公开仓安全策略未包含在本仓库**。请向科曼或设备供应商索取后，在本地查阅；实现细节以代码与 `ComenDemo.Protocol` 为准。
+厂商通信协议 PDF **不会出现在 Git 源码树中**（`.gitignore` 已排除）。维护者可通过 Release 附带下载资产，文件名一般为：
+
+`Comen_Blood-Cell-Analyzer_Communication-Protocol_20240816.pdf`
+
+请在 [Releases](https://github.com/spellyaohui/Comen_Blood-Cell-Analyzer-Communication-Protocol-LIS-Interface/releases) 页面打开对应版本，在 **Assets** 中下载。版权归科曼（Comen）及/或其授权方所有；亦可向厂商正式渠道索取。实现细节以代码与 `ComenDemo.Protocol` 为准。
 
 ## 安全提示
 

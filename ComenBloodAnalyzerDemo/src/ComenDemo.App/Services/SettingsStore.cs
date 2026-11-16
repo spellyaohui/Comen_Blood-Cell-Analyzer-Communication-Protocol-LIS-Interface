@@ -17,20 +17,19 @@ public static class SettingsStore
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase
     };
 
-    public static string SettingsPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ComenBloodAnalyzerDemo",
-            "settings.json");
+    /// <summary>当前实例的配置文件路径（每个实例独立）。</summary>
+    public static string SettingsPath => (InstanceManager.Current ?? InstanceManager.Default).SettingsPath;
 
-    public static InterfaceSettings Load()
+    public static InterfaceSettings Load() => LoadFrom(SettingsPath);
+
+    public static InterfaceSettings LoadFrom(string path)
     {
         try
         {
-            if (!File.Exists(SettingsPath))
+            if (!File.Exists(path))
                 return new InterfaceSettings();
 
-            var json = File.ReadAllText(SettingsPath);
+            var json = File.ReadAllText(path);
             var settings = JsonSerializer.Deserialize<InterfaceSettings>(json, JsonOptions)
                           ?? new InterfaceSettings();
 
@@ -42,7 +41,7 @@ public static class SettingsStore
             // 旧版明文连接串：首次加载后自动改写为加密存储
             if (wasPlain)
             {
-                try { Save(settings); } catch { /* ignore */ }
+                try { SaveTo(path, settings); } catch { /* ignore */ }
             }
 
             return settings;
@@ -53,9 +52,11 @@ public static class SettingsStore
         }
     }
 
-    public static void Save(InterfaceSettings settings)
+    public static void Save(InterfaceSettings settings) => SaveTo(SettingsPath, settings);
+
+    public static void SaveTo(string path, InterfaceSettings settings)
     {
-        var dir = Path.GetDirectoryName(SettingsPath);
+        var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir))
             Directory.CreateDirectory(dir);
 
@@ -63,7 +64,30 @@ public static class SettingsStore
         var toSave = settings.Clone();
         toSave.ConnectionString = ProtectConnectionString(settings.ConnectionString);
         var json = JsonSerializer.Serialize(toSave, JsonOptions);
-        File.WriteAllText(SettingsPath, json);
+        File.WriteAllText(path, json);
+    }
+
+    /// <summary>读取某个配置文件里的监听端口（不解析连接串），用于新实例端口分配。</summary>
+    public static int? TryReadListenPort(string path)
+    {
+        try
+        {
+            if (!File.Exists(path))
+                return null;
+
+            using var doc = JsonDocument.Parse(File.ReadAllText(path));
+            foreach (var prop in doc.RootElement.EnumerateObject())
+            {
+                if (!prop.Name.Equals(nameof(InterfaceSettings.ListenPort), StringComparison.OrdinalIgnoreCase))
+                    continue;
+                return prop.Value.TryGetInt32(out var port) && port >= 1 && port <= 65535 ? port : null;
+            }
+        }
+        catch
+        {
+            // ignore malformed file
+        }
+        return null;
     }
 
     /// <summary>DPAPI 加密连接串（CurrentUser），旧版明文兼容加载。</summary>

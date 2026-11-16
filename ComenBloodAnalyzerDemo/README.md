@@ -117,7 +117,7 @@ ComenBloodAnalyzerDemo/
 | 启动后自动监听 | 勾选则程序启动后自动开启 TCP 服务 | 本地设置 |
 | TCP 端口 / 连接串 | 通讯与查库 | 本地 `settings.json` |
 
-设置文件路径：`%LocalAppData%\ComenBloodAnalyzerDemo\settings.json`
+设置文件路径：`%LocalAppData%\ComenBloodAnalyzerDemo\settings.json`（默认实例）；具名实例在 `%LocalAppData%\ComenBloodAnalyzerDemo\instances\<实例名>\settings.json`，详见下方「多实例（多开）与端口隔离」。
 
 查询始终带 `SectionNo`（及样本键），禁止无小组条件的大表扫描。
 
@@ -140,9 +140,36 @@ ORU 到达 → 通道映射（OBX 通道码 → EquipItem.ItemNo）
 - UPDATE 使用 `OUTPUT INTO` 表变量统计影响行数，兼容 ZKLIS `UpDate_RequestItem` 触发器
 - 回写 SQL 与执行结果（含影响行数、0行/多行命中）写入文件日志，便于核对
 
-## 禁止双开
+## 多实例（多开）与端口隔离
 
-程序启动时通过命名互斥体 `Local\ComenBloodAnalyzerDemo_SingleInstance` 检测是否已有实例在运行；若已运行则提示「程序已在运行中，不能重复打开」并退出，避免抢占同一监听端口。
+同一台电脑可同时运行多个实例，每个实例服务一台仪器 / 一个监听端口，配置文件、日志与端口互不影响。
+
+### 启动方式
+
+| 方式 | 行为 |
+|------|------|
+| 双击 EXE（无参数） | 启动**默认实例**（沿用原有配置） |
+| 默认实例已在运行时再双击 | 弹出「选择实例」窗口：输入新实例名即新建，或从下拉选择已有实例重新打开 |
+| 快捷方式带参数 | `ComenBloodAnalyzerDemo.exe --instance 血球2` 直接启动指定实例（也支持 `-i 名称`） |
+
+- 每个实例名对应一个互斥体：**同名实例不能重复运行**，不同名可并行。
+- 新实例首次创建时**继承默认实例的配置**（连接串/小组/仪器等），并**自动分配空闲监听端口**（从 5000 起，避开已被实例配置占用的端口）。
+- 保存设置与启动服务时都会检测端口占用：端口已被其他实例或程序使用时，保存会被拒绝、启动会给出明确提示。
+- 窗口标题、页头与托盘图标均显示实例名（如 `[血球2]`），避免多开时混淆。
+
+### 数据目录
+
+```
+%LocalAppData%\ComenBloodAnalyzerDemo\
+├── settings.json              # 默认实例
+├── logs\
+└── instances\
+    └── 血球2\
+        ├── settings.json      # 具名实例（连接串同样 DPAPI 加密）
+        └── logs\
+```
+
+> 具名实例的连接串同样用 DPAPI（当前用户）加密落盘；拷贝配置到其他 Windows 用户或电脑后需重新填写连接串。
 
 ## 环境要求
 
@@ -167,7 +194,8 @@ dotnet run --project src\ComenDemo.App\ComenDemo.App.csproj
 2. **LIS 服务端**：点「启动服务」（端口与设置一致）；勾选「启动后自动监听」可省略此步
 3. **关闭主窗口**会**最小化到托盘**，服务继续跑；托盘右键「退出」才真正关闭
 4. **真实仪器**：将科曼仪器 IPU 配置为 TCP 客户端，连接本机局域网 IP 与监听端口
-5. **消息日志** / 文件日志目录 `%LocalAppData%\ComenBloodAnalyzerDemo\logs\`：查看 HL7 原文、通道映射与回写 SQL
+5. **多开**：再次双击 EXE，在弹窗中为新仪器命名新实例（或选择已有实例）；也可用带 `--instance 名称` 的快捷方式直接启动
+6. **消息日志** / 文件日志目录：默认实例 `%LocalAppData%\ComenBloodAnalyzerDemo\logs\`，具名实例 `%LocalAppData%\ComenBloodAnalyzerDemo\instances\<实例名>\logs\`；查看 HL7 原文、通道映射与回写 SQL
 
 ## 业务侧联真机前仍需完成
 

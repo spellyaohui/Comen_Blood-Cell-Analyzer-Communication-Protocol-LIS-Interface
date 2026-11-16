@@ -3,6 +3,8 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using ComenDemo.App.Models;
+using ComenDemo.App.Services;
 
 namespace ComenDemo.App;
 
@@ -12,6 +14,9 @@ public partial class App : System.Windows.Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // 托盘常驻程序：选择实例弹窗关闭时不能触发“最后窗口关闭即退出”
+        ShutdownMode = ShutdownMode.OnExplicitShutdown;
+
         // UI 线程未处理异常：写日志并吞掉，避免直接闪退
         DispatcherUnhandledException += (_, args) =>
         {
@@ -33,16 +38,116 @@ public partial class App : System.Windows.Application
             args.SetObserved();
         };
 
-        // 禁止双开：同一时间只允许一个进程运行（避免抢占监听端口）
-        _singleInstanceMutex = new Mutex(true, @"Local\ComenBloodAnalyzerDemo_SingleInstance", out var createdNew);
-        if (!createdNew)
+        // 多实例：每个实例名一个互斥体；同名实例不能重复运行，不同名可并行。
+        var instanceArg = ParseInstanceArg(e.Args);
+        if (instanceArg is { Length: 0 })
         {
-            System.Windows.MessageBox.Show("程序已在运行中，不能重复打开。", "提示", MessageBoxButton.OK, MessageBoxImage.Information);
+            System.Windows.MessageBox.Show("参数 --instance 缺少实例名称。", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
             Shutdown();
             return;
         }
 
+        if (!string.IsNullOrWhiteSpace(instanceArg))
+        {
+            var instance = InstanceManager.Resolve(instanceArg);
+            if (!TryAcquireMutex(instance.MutexName, out _singleInstanceMutex))
+            {
+                System.Windows.MessageBox.Show($"实例「{instance.Name}」已在运行中，不能重复打开。", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                Shutdown();
+                return;
+            }
+            ActivateInstance(instance);
+        }
+        else
+        {
+            // 无参数：默认实例；默认实例已在运行时让用户新建/重开其他实例
+            if (TryAcquireMutex(InstanceManager.Default.MutexName, out _singleInstanceMutex))
+            {
+                ActivateInstance(InstanceManager.Default);
+            }
+            else if (!PromptAndActivateOtherInstance())
+            {
+                Shutdown();
+                return;
+            }
+        }
+
         base.OnStartup(e);
+
+        var window = new MainWindow();
+        MainWindow = window;
+        window.Show();
+    }
+
+    private static void ActivateInstance(AppInstance instance)
+    {
+        InstanceManager.SetCurrent(instance);
+        InstanceManager.EnsureInstanceConfig(instance);
+    }
+
+    /// <summary>默认实例已被占用时，弹窗选择已有实例或输入新实例名。</summary>
+    private bool PromptAndActivateOtherInstance()
+    {
+        while (true)
+        {
+            var dialog = new InstancePickerWindow(
+                InstanceManager.GetExistingInstanceNames(),
+                InstanceManager.SuggestInstanceName());
+
+            if (dialog.ShowDialog() != true || string.IsNullOrWhiteSpace(dialog.SelectedInstanceName))
+                return false;
+
+            var instance = InstanceManager.Resolve(dialog.SelectedInstanceName);
+            if (!TryAcquireMutex(instance.MutexName, out var mutex))
+            {
+                System.Windows.MessageBox.Show(
+                    $"实例「{instance.Name}」已在运行中，请换一个名称或打开其他实例。", "提示",
+                    MessageBoxButton.OK, MessageBoxImage.Information);
+                continue;
+            }
+
+            _singleInstanceMutex = mutex;
+            ActivateInstance(instance);
+            return true;
+        }
+    }
+
+    private static bool TryAcquireMutex(string name, out Mutex? mutex)
+    {
+        try
+        {
+            mutex = new Mutex(true, name, out var createdNew);
+            if (createdNew)
+                return true;
+
+            mutex.Dispose();
+            mutex = null;
+            return false;
+        }
+        catch (Exception ex)
+        {
+            WriteCrashLog("TryAcquireMutex", ex);
+            mutex = null;
+            return false;
+        }
+    }
+
+    /// <summary>解析 --instance 名称 / --instance=名称 / -i 名称；未出现时返回 null。</summary>
+    private static string? ParseInstanceArg(string[] args)
+    {
+        for (var i = 0; i < args.Length; i++)
+        {
+            var arg = args[i].Trim();
+            if (arg.Equals("--instance", StringComparison.OrdinalIgnoreCase)
+                || arg.Equals("-i", StringComparison.OrdinalIgnoreCase))
+            {
+                return i + 1 < args.Length ? args[i + 1] : string.Empty;
+            }
+            if (arg.StartsWith("--instance=", StringComparison.OrdinalIgnoreCase))
+                return arg["--instance=".Length..];
+        }
+        return null;
     }
 
     protected override void OnExit(ExitEventArgs e)
@@ -65,9 +170,7 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            var dir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "ComenBloodAnalyzerDemo", "logs");
+            var dir = (InstanceManager.Current ?? InstanceManager.Default).LogDirectory;
             Directory.CreateDirectory(dir);
             File.AppendAllText(
                 Path.Combine(dir, $"crash-{DateTime.Now:yyyyMMdd}.log"),

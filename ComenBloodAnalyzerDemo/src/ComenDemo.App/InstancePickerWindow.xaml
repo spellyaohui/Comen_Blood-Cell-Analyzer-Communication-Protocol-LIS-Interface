@@ -1,0 +1,32 @@
+<Window x:Class="ComenDemo.App.InstancePickerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="选择实例"
+        Width="460" Height="240"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="NoResize" ShowInTaskbar="True"
+        Icon="pack://application:,,,/LIS.ico"
+        Background="#F5F7FA">
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <TextBlock Text="默认实例已在运行。可为另一台仪器新建实例，或从下拉中选择已有实例重新打开。"
+                   TextWrapping="Wrap" Foreground="#444"/>
+        <TextBlock Grid.Row="1" Text="实例名称：" Margin="0,14,0,6" VerticalAlignment="Center"/>
+        <ComboBox x:Name="InstanceCombo" Grid.Row="2" IsEditable="True" Height="28"
+                  VerticalContentAlignment="Center" Padding="6,2"/>
+        <TextBlock Grid.Row="3" Margin="0,8,0,0" Foreground="#888" FontSize="11" TextWrapping="Wrap"
+                   Text="每个实例拥有独立的配置文件、日志目录和监听端口，可同时运行；新实例会继承默认实例的配置并自动分配空闲端口。"/>
+
+        <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="确定" Click="OkBtn_Click" IsDefault="True" MinWidth="80"/>
+            <Button Content="取消" Click="CancelBtn_Click" IsCancel="True" MinWidth="80"/>
+        </StackPanel>
+    </Grid>
+</Window>

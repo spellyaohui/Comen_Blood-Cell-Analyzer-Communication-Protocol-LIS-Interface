@@ -32,9 +32,14 @@ public partial class MainWindow : Window
     private bool _forceClose;
     private NotifyIcon? _trayIcon;
 
+    private static string InstanceName =>
+        (InstanceManager.Current ?? InstanceManager.Default).Name;
+
     public MainWindow()
     {
         InitializeComponent();
+
+        Title = $"科曼血液细胞分析仪 - LIS 接口 [{InstanceName}]";
 
         // 窗口图标从 EXE 内嵌资源加载，不依赖外部文件
         var bmp = App.LoadEmbeddedIconBitmap();
@@ -91,6 +96,8 @@ public partial class MainWindow : Window
                 catch (Exception ex)
                 {
                     ServerStatusText.Text = $"自动启动失败: {ex.Message}";
+                    _trayIcon?.ShowBalloonTip(4000, $"科曼 LIS 接口 [{InstanceName}]",
+                        $"自动启动失败：{ex.Message}", ToolTipIcon.Warning);
                 }
             }
         }
@@ -106,7 +113,7 @@ public partial class MainWindow : Window
 
         _trayIcon = new NotifyIcon
         {
-            Text = "科曼 LIS 接口",
+            Text = $"科曼 LIS 接口 [{InstanceName}]",
             Visible = true,
             Icon = trayIcon
         };
@@ -197,8 +204,8 @@ public partial class MainWindow : Window
                 ServerStatusText.Text = running ? $"运行中 (端口 {_server.Port})" : "未启动";
                 if (_trayIcon != null)
                     _trayIcon.Text = running
-                        ? $"科曼 LIS 接口 - 运行中 :{_server.Port}"
-                        : "科曼 LIS 接口 - 未启动";
+                        ? $"科曼 LIS 接口 [{InstanceName}] - 运行中 :{_server.Port}"
+                        : $"科曼 LIS 接口 [{InstanceName}] - 未启动";
             });
     }
 
@@ -266,7 +273,7 @@ public partial class MainWindow : Window
             _ => "样本号"
         };
         var text =
-            $"当前配置：小组={_settings.SectionNo}({_settings.SectionDisplayName})  " +
+            $"实例={InstanceName}  小组={_settings.SectionNo}({_settings.SectionDisplayName})  " +
             $"仪器={_settings.EquipNo}({_settings.EquipDisplayName})  " +
             $"查询键={queryKeyText}  通道={_channelCache.Count}  " +
             $"双向={(_settings.Bidirectional ? "开" : "关")}  写库={(_settings.EnableResultWrite ? "开" : "关")}  " +
@@ -356,6 +363,16 @@ public partial class MainWindow : Window
             if (settings.SectionNo <= 0 || settings.EquipNo <= 0)
             {
                 MessageBox.Show("请选择检验小组和仪器", "提示", MessageBoxButton.OK, MessageBoxImage.Warning);
+                return;
+            }
+
+            // 端口属于其他程序/实例时拒绝保存，避免启动服务时才失败
+            var portOwnedBySelf = _server.IsRunning && _server.Port == settings.ListenPort;
+            if (!portOwnedBySelf && !InstanceManager.IsPortFree(settings.ListenPort))
+            {
+                MessageBox.Show(
+                    $"端口 {settings.ListenPort} 已被占用（可能被其他实例或其他程序使用），请更换端口后再保存。",
+                    "端口冲突", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
 

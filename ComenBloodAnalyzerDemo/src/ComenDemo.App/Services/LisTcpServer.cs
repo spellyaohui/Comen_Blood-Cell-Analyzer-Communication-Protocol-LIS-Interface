@@ -69,7 +69,25 @@ public sealed class LisTcpServer : IAsyncDisposable
         Port = portOverride ?? _settings.ListenPort;
         _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         _listener = new TcpListener(IPAddress.Any, Port);
-        _listener.Start();
+        try
+        {
+            _listener.Start();
+        }
+        catch (SocketException ex) when (ex.SocketErrorCode == SocketError.AddressAlreadyInUse)
+        {
+            _listener = null;
+            _cts.Dispose();
+            _cts = null;
+            throw new InvalidOperationException(
+                $"端口 {Port} 已被占用（可能被另一个实例或其他程序占用），请在设置中更换端口。");
+        }
+        catch
+        {
+            _listener = null;
+            _cts.Dispose();
+            _cts = null;
+            throw;
+        }
         RunningChanged?.Invoke(true);
 
         Emit(LogDirection.Info, "LIS",

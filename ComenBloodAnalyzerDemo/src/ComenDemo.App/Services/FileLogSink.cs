@@ -6,7 +6,7 @@ namespace ComenDemo.App.Services;
 
 /// <summary>
 /// 按日滚动文件日志：HL7 原文、通道映射与回写结果。
-/// 目录：%LocalAppData%\ComenBloodAnalyzerDemo\logs\
+/// 默认目录跟随当前实例：默认实例 logs\，具名实例 instances\名称\logs\。
 /// </summary>
 public sealed class FileLogSink
 {
@@ -15,10 +15,7 @@ public sealed class FileLogSink
 
     public FileLogSink(string? directory = null)
     {
-        _directory = directory ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "ComenBloodAnalyzerDemo",
-            "logs");
+        _directory = directory ?? (InstanceManager.Current ?? InstanceManager.Default).LogDirectory;
         Directory.CreateDirectory(_directory);
     }
 
